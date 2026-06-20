@@ -1,0 +1,49 @@
+name: Gerar e publicar conteúdo
+
+# Roda todo dia às 12:00 (UTC) ~ 09:00 BRT. Ajuste o horário no cron.
+# Também pode ser disparado manualmente em Actions -> Run workflow.
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Gerar conteúdo (roteiro + narração + vídeo)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python gerar_conteudo.py
+
+      # ---- PUBLICAÇÃO: cada rede só posta se os secrets dela existirem ----
+      - name: Publicar
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          VIDEO_PUBLIC_URL: ${{ secrets.VIDEO_PUBLIC_URL }}
+        run: python publicar.py
+
+      - name: Guardar o vídeo gerado como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-do-dia
+          path: saida/
